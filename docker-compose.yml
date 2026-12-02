@@ -1,8 +1,32 @@
+name: attachement
+
 services:
   app:
+    image: attachement-app:${DEPLOY_TAG:-local}
     build: .
     ports:
-      - "5174:5174"
+      - "127.0.0.1:5179:5179"
     env_file:
       - .env.local
+    environment:
+      NODE_ENV: production
+      PORT: "5179"
+      HOSTNAME: 0.0.0.0
+      DEPLOY_SHA: ${DEPLOY_SHA:-local}
     restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:5179/api/health')
+          .then(async response => {
+            const health = await response.json();
+            process.exit(response.ok && health.status === 'ok' && health.revision === process.env.DEPLOY_SHA ? 0 : 1);
+          })
+          .catch(() => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
